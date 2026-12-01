@@ -68,7 +68,7 @@ jobs:
           path: TestResults
 
   container:
-    name: Container image
+    name: Container, Helm and kind
     runs-on: ubuntu-latest
     needs: build-test
     timeout-minutes: 20
@@ -111,6 +111,86 @@ jobs:
 
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.1
+
+      - name: Install kubeconform
+        env:
+          KUBECONFORM_VERSION: v0.8.0
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            --output /tmp/kubeconform-linux-amd64.tar.gz
+          curl --fail --location --silent --show-error \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/CHECKSUMS" \
+            --output /tmp/kubeconform.CHECKSUMS
+          (cd /tmp && grep ' kubeconform-linux-amd64.tar.gz$' kubeconform.CHECKSUMS | sha256sum --check --status)
+          tar -xzf /tmp/kubeconform-linux-amd64.tar.gz -C /tmp kubeconform
+          sudo install /tmp/kubeconform /usr/local/bin/kubeconform
+          kubeconform -v
+
+      - name: Lint Helm chart
+        run: helm lint --strict charts/devops-platform-api
+
+      - name: Validate rendered manifests
+        run: |
+          helm template devops-platform-api charts/devops-platform-api \
+            --namespace devops > /tmp/helm-default.yaml
+          grep --fixed-strings 'image: "ghcr.io/alef-us/devops-platform:latest"' /tmp/helm-default.yaml
+          kubeconform -strict -summary -kubernetes-version 1.37.0 /tmp/helm-default.yaml
+
+          helm template devops-platform-api charts/devops-platform-api \
+            --namespace devops --set autoscaling.enabled=true > /tmp/helm-hpa.yaml
+          kubeconform -strict -summary -kubernetes-version 1.37.0 /tmp/helm-hpa.yaml
+
+      - name: Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0
+          cluster_name: devops-ci
+          wait: 120s
+
+      - name: Load image into kind
+        run: kind load docker-image "$IMAGE" --name devops-ci
+
+      - name: Install chart into kind
+        run: |
+          helm upgrade --install devops-platform-api charts/devops-platform-api \
+            --namespace devops --create-namespace --wait --timeout 120s \
+            --set image.repository=devops-platform-api \
+            --set image.tag=ci \
+            --set image.pullPolicy=Never
+          kubectl rollout status deployment/devops-platform-api \
+            --namespace devops --timeout=120s
+
+      - name: Verify pod security and resource settings
+        run: |
+          kubectl get deployment devops-platform-api --namespace devops -o json |
+            jq --exit-status '
+              .spec.template.spec.automountServiceAccountToken == false and
+              .spec.template.spec.securityContext.runAsNonRoot == true and
+              .spec.template.spec.securityContext.runAsUser == 1654 and
+              (.spec.template.spec.containers[0].securityContext.capabilities.drop | index("ALL") != null) and
+              .spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem == true and
+              .spec.template.spec.containers[0].resources.requests.cpu != null and
+              .spec.template.spec.containers[0].resources.limits.memory != null and
+              .spec.template.spec.containers[0].startupProbe != null and
+              .spec.template.spec.containers[0].livenessProbe != null and
+              .spec.template.spec.containers[0].readinessProbe != null
+            '
+          kubectl get pods,services --namespace devops -o wide
+
+      - name: Smoke test through the Kubernetes Service
+        run: |
+          kubectl port-forward --namespace devops service/devops-platform-api \
+            18080:80 --address 127.0.0.1 > /tmp/kubectl-port-forward.log 2>&1 &
+          port_forward_pid=$!
+          trap 'kill "$port_forward_pid" 2>/dev/null || true' EXIT
+          scripts/smoke-test.sh http://127.0.0.1:18080 "$GITHUB_SHA"
 
       - name: Run container (hardened, as in Kubernetes)
         run: |

@@ -46,7 +46,7 @@ scripts/smoke-test.sh http://localhost:8080        # needs bash, curl and jq
 
 | | |
 |---|---|
-| Base | `mcr.microsoft.com/dotnet/aspnet:10.0.14-noble-chiseled` (kept current by Dependabot): no shell, no package manager |
+| Base | `mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled` (kept current by Dependabot): no shell, no package manager |
 | User | numeric non-root uid `1654`, so Kubernetes `runAsNonRoot` can verify it |
 | Version | `GET /` reports the commit SHA the image was built from |
 | Logs | JSON, one object per line |
@@ -58,6 +58,32 @@ What CI checks before anything is published:
 3. The container runs hardened (read-only root filesystem, all capabilities dropped, `no-new-privileges`) and passes [`scripts/smoke-test.sh`](scripts/smoke-test.sh), including the exact build version.
 4. Every log line is valid JSON.
 5. **Trivy**: the full report goes to the [Security tab](https://github.com/alef-us/devops-platform/security/code-scanning), a CycloneDX SBOM is kept as an artifact, and the build fails on HIGH or CRITICAL vulnerabilities that have a fix.
+
+## Kubernetes
+
+The [Helm chart](charts/devops-platform-api/) deploys the API as a `ClusterIP`
+Service and a hardened Deployment: non-root uid `1654`, read-only root
+filesystem, dropped capabilities, no service-account token, resource
+requests/limits, and startup, liveness and readiness probes.
+
+CI lints the chart, validates both default and HPA-enabled manifests against
+Kubernetes 1.37 schemas, then loads the already-scanned image into a kind
+cluster, installs the chart and runs the smoke test through the Service.
+
+For a cluster with access to GHCR:
+
+```bash
+helm upgrade --install devops-platform-api ./charts/devops-platform-api \
+  --namespace devops --create-namespace --set image.tag=latest
+kubectl rollout status deployment/devops-platform-api -n devops
+kubectl port-forward -n devops service/devops-platform-api 8080:80
+scripts/smoke-test.sh http://localhost:8080
+```
+
+The chart includes an optional CPU-based HPA, disabled by default. **Do not
+enable it for real traffic yet:** the API stores todos in process memory, so
+replicas would have different data. Externalize the store before scaling.
+See the [chart README](charts/devops-platform-api/README.md) for details.
 
 ## License
 
