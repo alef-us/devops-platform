@@ -123,12 +123,12 @@ jobs:
         run: |
           curl --fail --location --silent --show-error \
             "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            --output /tmp/kubeconform.tar.gz
+            --output /tmp/kubeconform-linux-amd64.tar.gz
           curl --fail --location --silent --show-error \
             "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/CHECKSUMS" \
             --output /tmp/kubeconform.CHECKSUMS
           (cd /tmp && grep ' kubeconform-linux-amd64.tar.gz$' kubeconform.CHECKSUMS | sha256sum --check --status)
-          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
+          tar -xzf /tmp/kubeconform-linux-amd64.tar.gz -C /tmp kubeconform
           sudo install /tmp/kubeconform /usr/local/bin/kubeconform
           kubeconform -v
 
