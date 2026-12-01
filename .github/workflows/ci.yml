@@ -145,6 +145,52 @@ jobs:
             --namespace devops --set autoscaling.enabled=true > /tmp/helm-hpa.yaml
           kubeconform -strict -summary -kubernetes-version 1.37.0 /tmp/helm-hpa.yaml
 
+      - name: Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0
+          cluster_name: devops-ci
+          wait: 120s
+
+      - name: Load image into kind
+        run: kind load docker-image "$IMAGE" --name devops-ci
+
+      - name: Install chart into kind
+        run: |
+          helm upgrade --install devops-platform-api charts/devops-platform-api \
+            --namespace devops --create-namespace --wait --timeout 120s \
+            --set image.repository=devops-platform-api \
+            --set image.tag=ci \
+            --set image.pullPolicy=Never
+          kubectl rollout status deployment/devops-platform-api \
+            --namespace devops --timeout=120s
+
+      - name: Verify pod security and resource settings
+        run: |
+          kubectl get deployment devops-platform-api --namespace devops -o json |
+            jq --exit-status '
+              .spec.template.spec.automountServiceAccountToken == false and
+              .spec.template.spec.securityContext.runAsNonRoot == true and
+              .spec.template.spec.securityContext.runAsUser == 1654 and
+              (.spec.template.spec.containers[0].securityContext.capabilities.drop | index("ALL") != null) and
+              .spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem == true and
+              .spec.template.spec.containers[0].resources.requests.cpu != null and
+              .spec.template.spec.containers[0].resources.limits.memory != null and
+              .spec.template.spec.containers[0].startupProbe != null and
+              .spec.template.spec.containers[0].livenessProbe != null and
+              .spec.template.spec.containers[0].readinessProbe != null
+            '
+          kubectl get pods,services --namespace devops -o wide
+
+      - name: Smoke test through the Kubernetes Service
+        run: |
+          kubectl port-forward --namespace devops service/devops-platform-api \
+            18080:80 --address 127.0.0.1 > /tmp/kubectl-port-forward.log 2>&1 &
+          port_forward_pid=$!
+          trap 'kill "$port_forward_pid" 2>/dev/null || true' EXIT
+          scripts/smoke-test.sh http://127.0.0.1:18080 "$GITHUB_SHA"
+
       - name: Run container (hardened, as in Kubernetes)
         run: |
           docker run --detach --name api --publish 8080:8080 \
