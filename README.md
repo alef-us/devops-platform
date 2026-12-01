@@ -46,7 +46,7 @@ scripts/smoke-test.sh http://localhost:8080        # needs bash, curl and jq
 
 | | |
 |---|---|
-| Base | `mcr.microsoft.com/dotnet/aspnet:10.0.14-noble-chiseled` (kept current by Dependabot): no shell, no package manager |
+| Base | `mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled` (kept current by Dependabot): no shell, no package manager |
 | User | numeric non-root uid `1654`, so Kubernetes `runAsNonRoot` can verify it |
 | Version | `GET /` reports the commit SHA the image was built from |
 | Logs | JSON, one object per line |
