@@ -40,6 +40,9 @@ actionlint                          # GitHub Actions workflows
 hadolint --failure-threshold info Dockerfile
 shellcheck scripts/*.sh
 scripts/smoke-test.sh <base-url> [expected-version]   # against any running instance
+helm lint --strict charts/devops-platform-api
+helm template devops-platform-api charts/devops-platform-api --namespace devops |
+  kubeconform -strict -summary -kubernetes-version 1.37.0 -
 ```
 
 CI is [.github/workflows/ci.yml](.github/workflows/ci.yml). The roadmap and the meaning of each step are in [README.md](README.md) and the `roadmap` issues.

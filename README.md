@@ -59,6 +59,32 @@ What CI checks before anything is published:
 4. Every log line is valid JSON.
 5. **Trivy**: the full report goes to the [Security tab](https://github.com/alef-us/devops-platform/security/code-scanning), a CycloneDX SBOM is kept as an artifact, and the build fails on HIGH or CRITICAL vulnerabilities that have a fix.
 
+## Kubernetes
+
+The [Helm chart](charts/devops-platform-api/) deploys the API as a `ClusterIP`
+Service and a hardened Deployment: non-root uid `1654`, read-only root
+filesystem, dropped capabilities, no service-account token, resource
+requests/limits, and startup, liveness and readiness probes.
+
+CI lints the chart, validates both default and HPA-enabled manifests against
+Kubernetes 1.37 schemas, then loads the already-scanned image into a kind
+cluster, installs the chart and runs the smoke test through the Service.
+
+For a cluster with access to GHCR:
+
+```bash
+helm upgrade --install devops-platform-api ./charts/devops-platform-api \
+  --namespace devops --create-namespace --set image.tag=latest
+kubectl rollout status deployment/devops-platform-api -n devops
+kubectl port-forward -n devops service/devops-platform-api 8080:80
+scripts/smoke-test.sh http://localhost:8080
+```
+
+The chart includes an optional CPU-based HPA, disabled by default. **Do not
+enable it for real traffic yet:** the API stores todos in process memory, so
+replicas would have different data. Externalize the store before scaling.
+See the [chart README](charts/devops-platform-api/README.md) for details.
+
 ## License
 
 [MIT](LICENSE)

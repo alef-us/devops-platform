@@ -70,6 +70,8 @@ resources:
     memory: 256Mi
 
 autoscaling:
+  # The current API stores todos in memory per pod. Keep this disabled until the
+  # store is externalized; otherwise replicas can return different data.
   enabled: false
   minReplicas: 1
   maxReplicas: 3
