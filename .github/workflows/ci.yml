@@ -68,7 +68,7 @@ jobs:
           path: TestResults
 
   container:
-    name: Container image
+    name: Container, Helm and kind
     runs-on: ubuntu-latest
     needs: build-test
     timeout-minutes: 20
@@ -139,6 +139,7 @@ jobs:
         run: |
           helm template devops-platform-api charts/devops-platform-api \
             --namespace devops > /tmp/helm-default.yaml
+          grep --fixed-strings 'image: "ghcr.io/alef-us/devops-platform:latest"' /tmp/helm-default.yaml
           kubeconform -strict -summary -kubernetes-version 1.37.0 /tmp/helm-default.yaml
 
           helm template devops-platform-api charts/devops-platform-api \
