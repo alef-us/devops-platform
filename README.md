@@ -86,6 +86,20 @@ enable it for real traffic yet:** the API stores todos in process memory, so
 replicas would have different data. Externalize the store before scaling.
 See the [chart README](charts/devops-platform-api/README.md) for details.
 
+## Observability
+
+`GET /metrics` exports prometheus-net HTTP counters and duration histograms.
+To monitor the API, install `kube-prometheus-stack` (CI uses `96.9.1`) as
+release `monitoring` in namespace `devops`, then upgrade the API release with
+`--reuse-values --set monitoring.enabled=true`. This creates a ServiceMonitor
+and a dashboard ConfigMap for Grafana's dashboard sidecar. For a different
+stack release name, set `monitoring.release` accordingly.
+
+In Prometheus, query `up{namespace="devops",service="devops-platform-api"}`:
+the API target should return `1`. The **DevOps API: devops / devops-platform-api**
+Grafana dashboard plots request rate by method from the same Service.
+CI sends HTTP requests and checks the **scraped** counter, not just `/metrics`.
+
 ## License
 
 [MIT](LICENSE)

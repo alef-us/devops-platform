@@ -192,6 +192,17 @@ jobs:
           trap 'kill "$port_forward_pid" 2>/dev/null || true' EXIT
           scripts/smoke-test.sh http://127.0.0.1:18080 "$GITHUB_SHA"
 
+      - name: Install Prometheus and Grafana in kind
+        run: |
+          helm upgrade --install monitoring oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+            --version 96.9.1 --namespace devops --wait --timeout 5m \
+            --set alertmanager.enabled=false --set grafana.defaultDashboardsEnabled=false
+          helm upgrade devops-platform-api charts/devops-platform-api --namespace devops \
+            --reuse-values --set monitoring.enabled=true --wait --timeout 120s
+
+      - name: Verify that Prometheus scrapes API traffic
+        run: bash scripts/check-prometheus.sh
+
       - name: Run container (hardened, as in Kubernetes)
         run: |
           docker run --detach --name api --publish 8080:8080 \

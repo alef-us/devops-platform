@@ -1,0 +1,42 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "devops-platform-api.fullname" . }}
+  labels:
+    {{- include "devops-platform-api.labels" . | nindent 4 }}
+    release: {{ .Values.monitoring.release | quote }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "devops-platform-api.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "devops-platform-api.fullname" . }}-dashboard
+  labels:
+    {{- include "devops-platform-api.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  devops-platform-api.json: |
+    {
+      "uid": "{{ include "devops-platform-api.fullname" . | sha256sum | trunc 12 }}-{{ .Release.Namespace | sha256sum | trunc 8 }}",
+      "title": "DevOps API: {{ .Release.Namespace }} / {{ include "devops-platform-api.fullname" . }}",
+      "schemaVersion": 39,
+      "refresh": "15s",
+      "panels": [{
+        "id": 1, "type": "timeseries", "title": "HTTP requests per second by method",
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "gridPos": {"x": 0, "y": 0, "w": 24, "h": 8},
+        "targets": [{
+          "refId": "A",
+          "expr": "sum by (method) (rate(http_requests_received_total{namespace=\"{{ .Release.Namespace }}\",service=\"{{ include "devops-platform-api.fullname" . }}\"}[$__rate_interval]))"
+        }]
+      }]
+    }
+{{- end }}
