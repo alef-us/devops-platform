@@ -36,6 +36,11 @@ service:
   type: ClusterIP
   port: 80
 
+monitoring:
+  enabled: false
+  # Must match the kube-prometheus-stack release that selects ServiceMonitors.
+  release: monitoring
+
 containerPort: 8080
 
 startupProbe:

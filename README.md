@@ -11,7 +11,7 @@ Each step is delivered as an issue, a feature branch and a pull request that CI 
 - [x] **Step 1. Application and CI.** ASP.NET Core minimal API (.NET 10), xUnit tests, GitHub Actions: format check, build, tests, coverage. ([#1](https://github.com/alef-us/devops-platform/issues/1))
 - [x] **Step 2. Container image.** Multi-stage non-root Dockerfile, Hadolint, container smoke test, Trivy scan, publish to GHCR. ([#2](https://github.com/alef-us/devops-platform/issues/2))
 - [x] **Step 3. Kubernetes.** Helm chart, `helm lint` and kubeconform, end-to-end deploy to a kind cluster in CI. ([#3](https://github.com/alef-us/devops-platform/issues/3))
-- [ ] **Step 4. Observability.** Prometheus metrics, kube-prometheus-stack, ServiceMonitor and a Grafana dashboard. ([#4](https://github.com/alef-us/devops-platform/issues/4))
+- [x] **Step 4. Observability.** Prometheus metrics, kube-prometheus-stack, ServiceMonitor and a Grafana dashboard. ([#4](https://github.com/alef-us/devops-platform/issues/4))
 - [ ] **Step 5. Infrastructure as Code.** Terraform for Azure (AKS, ACR, Log Analytics), validated in CI; plan, apply and destroy on demand via OIDC. ([#5](https://github.com/alef-us/devops-platform/issues/5))
 - [ ] **Step 6. Continuous delivery.** Versioned releases and on-demand deployment to AKS. ([#6](https://github.com/alef-us/devops-platform/issues/6))
 
@@ -22,6 +22,7 @@ Each step is delivered as an issue, a feature branch and a pull request that CI 
 | `GET /` | Service name, version, environment and host |
 | `GET /healthz` | Liveness probe: the process answers |
 | `GET /readyz` | Readiness probe: dependencies are usable |
+| `GET /metrics` | Prometheus metrics, including HTTP request counts and durations |
 | `GET/POST /api/todos`, `GET/PUT/DELETE /api/todos/{id}` | Todo CRUD with validation (RFC 7807 problem details on errors) |
 
 ## Run locally
@@ -84,6 +85,20 @@ The chart includes an optional CPU-based HPA, disabled by default. **Do not
 enable it for real traffic yet:** the API stores todos in process memory, so
 replicas would have different data. Externalize the store before scaling.
 See the [chart README](charts/devops-platform-api/README.md) for details.
+
+## Observability
+
+`GET /metrics` exports prometheus-net HTTP counters and duration histograms.
+To monitor the API, install `kube-prometheus-stack` (CI uses `96.9.1`) as
+release `monitoring` in namespace `devops`, then upgrade the API release with
+`--reuse-values --set monitoring.enabled=true`. This creates a ServiceMonitor
+and a dashboard ConfigMap for Grafana's dashboard sidecar. For a different
+stack release name, set `monitoring.release` accordingly.
+
+In Prometheus, query `up{namespace="devops",service="devops-platform-api"}`:
+the API target should return `1`. The **DevOps API: devops / devops-platform-api**
+Grafana dashboard plots request rate by method from the same Service.
+CI sends HTTP requests and checks the **scraped** counter, not just `/metrics`.
 
 ## License
 
