@@ -4,6 +4,8 @@ using DevopsPlatform.Api.Todos;
 
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
+using Prometheus;
+
 var builder = WebApplication.CreateBuilder(args);
 
 if (!builder.Environment.IsDevelopment())
@@ -22,6 +24,7 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+app.UseHttpMetrics();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -41,6 +44,7 @@ app.MapHealthChecks("/healthz", new() { Predicate = check => check.Tags.Contains
 app.MapHealthChecks("/readyz", new() { Predicate = check => check.Tags.Contains("ready") });
 
 app.MapTodoEndpoints();
+app.MapMetrics();
 
 app.Run();
 

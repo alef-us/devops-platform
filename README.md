@@ -22,6 +22,7 @@ Each step is delivered as an issue, a feature branch and a pull request that CI 
 | `GET /` | Service name, version, environment and host |
 | `GET /healthz` | Liveness probe: the process answers |
 | `GET /readyz` | Readiness probe: dependencies are usable |
+| `GET /metrics` | Prometheus metrics, including HTTP request counts and durations |
 | `GET/POST /api/todos`, `GET/PUT/DELETE /api/todos/{id}` | Todo CRUD with validation (RFC 7807 problem details on errors) |
 
 ## Run locally

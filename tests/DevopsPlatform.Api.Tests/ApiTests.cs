@@ -34,6 +34,19 @@ public sealed class ApiTests(WebApplicationFactory<Program> factory) : IClassFix
     }
 
     [Fact]
+    public async Task Metrics_ReportsCompletedHttpRequests()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, "/api/todos");
+        using var response = await _client.SendAsync(request);
+        var metrics = await _client.GetStringAsync("/metrics");
+
+        Assert.Contains(metrics.Split('\n'), line =>
+            line.StartsWith("http_requests_received_total{", StringComparison.Ordinal)
+            && line.Contains("method=\"HEAD\"", StringComparison.Ordinal)
+            && line.EndsWith(" 1", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Todo_FullLifecycle()
     {
         var created = await _client.PostAsJsonAsync("/api/todos", new TodoRequest("  Write the Dockerfile  "));
