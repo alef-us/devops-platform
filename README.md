@@ -100,6 +100,15 @@ the API target should return `1`. The **DevOps API: devops / devops-platform-api
 Grafana dashboard plots request rate by method from the same Service.
 CI sends HTTP requests and checks the **scraped** counter, not just `/metrics`.
 
+## Azure infrastructure
+
+Terraform for the temporary Azure environment lives in [infra](infra/).
+Pull requests run formatting, offline-backend initialization, validation,
+TFLint and Checkov without Azure credentials. The state backend is separate
+from the disposable resource group. Static checks do not provision resources.
+The AKS cluster is private, and the Premium ACR uses dedicated data endpoints
+and zone redundancy for the lab registry.
+
 ## License
 
 [MIT](LICENSE)
