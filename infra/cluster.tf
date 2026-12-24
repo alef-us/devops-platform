@@ -15,11 +15,12 @@ variable "node_vm_size" {
 }
 
 resource "azurerm_container_registry" "lab" {
-  name                = var.name
-  resource_group_name = azurerm_resource_group.lab.name
-  location            = azurerm_resource_group.lab.location
-  sku                 = "Basic"
-  admin_enabled       = false
+  name                   = var.name
+  resource_group_name    = azurerm_resource_group.lab.name
+  location               = azurerm_resource_group.lab.location
+  sku                    = "Basic"
+  admin_enabled          = false
+  anonymous_pull_enabled = false
 }
 
 resource "azurerm_kubernetes_cluster" "lab" {
@@ -44,6 +45,7 @@ resource "azurerm_kubernetes_cluster" "lab" {
     name       = "system"
     vm_size    = var.node_vm_size
     node_count = 1
+    max_pods   = 50
   }
 
   identity {
