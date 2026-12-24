@@ -1,5 +1,14 @@
 data "azurerm_client_config" "current" {}
 
+variable "api_client_ipv4" {
+  description = "Trusted operator IPv4 address (without /32) for the public AKS API."
+  type        = string
+  validation {
+    condition     = can(cidrnetmask("${var.api_client_ipv4}/32")) && var.api_client_ipv4 != "0.0.0.0"
+    error_message = "Supply a single trusted IPv4 address, not a network or wildcard."
+  }
+}
+
 variable "node_vm_size" {
   description = "System pool VM size approved for the subscription, region and budget."
   type        = string
@@ -32,17 +41,17 @@ resource "azurerm_container_registry" "lab" {
 }
 
 resource "azurerm_kubernetes_cluster" "lab" {
-  name                              = "aks-${var.name}"
-  resource_group_name               = azurerm_resource_group.lab.name
-  location                          = azurerm_resource_group.lab.location
-  dns_prefix                        = var.name
-  sku_tier                          = "Standard"
-  local_account_disabled            = true
-  azure_policy_enabled              = true
-  automatic_upgrade_channel         = "patch"
-  private_cluster_enabled           = true
+  name                                = "aks-${var.name}"
+  resource_group_name                 = azurerm_resource_group.lab.name
+  location                            = azurerm_resource_group.lab.location
+  dns_prefix                          = var.name
+  sku_tier                            = "Standard"
+  local_account_disabled              = true
+  azure_policy_enabled                = true
+  automatic_upgrade_channel           = "patch"
+  private_cluster_enabled             = true
   private_cluster_public_fqdn_enabled = false
-  disk_encryption_set_id            = var.disk_encryption_set_id
+  disk_encryption_set_id              = var.disk_encryption_set_id
 
   key_vault_secrets_provider {
     secret_rotation_enabled = true
@@ -53,13 +62,13 @@ resource "azurerm_kubernetes_cluster" "lab" {
   }
 
   default_node_pool {
-    name                           = "system"
-    vm_size                        = var.node_vm_size
-    node_count                     = 1
-    max_pods                       = 50
-    os_disk_type                   = "Ephemeral"
-    host_encryption_enabled        = true
-    only_critical_addons_enabled   = true
+    name                         = "system"
+    vm_size                      = var.node_vm_size
+    node_count                   = 1
+    max_pods                     = 50
+    os_disk_type                 = "Ephemeral"
+    host_encryption_enabled      = true
+    only_critical_addons_enabled = true
   }
 
   identity {
