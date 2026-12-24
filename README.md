@@ -100,6 +100,25 @@ the API target should return `1`. The **DevOps API: devops / devops-platform-api
 Grafana dashboard plots request rate by method from the same Service.
 CI sends HTTP requests and checks the **scraped** counter, not just `/metrics`.
 
+## Azure infrastructure
+
+Terraform for the temporary Azure environment lives in [infra](infra/).
+Pull requests run formatting, offline-backend initialization, validation,
+TFLint and Checkov without Azure credentials. The state backend is separate
+from the disposable resource group. Static checks do not provision resources.
+
+The public lab draft uses AKS Free with Entra ID, disabled local accounts
+and an API restricted to one trusted IPv4 `/32`. ACR Basic disables both
+admin credentials and anonymous image pulls. The single node pool allows
+50 pods and remains available to the API workload.
+
+**Step 5 is not ready to apply:** the full Checkov scan still reports policy
+failures, including requirements for private AKS, a paid SLA and Premium ACR
+features. No checks are excluded. State storage bootstrap, OIDC trust and
+manual plan/apply/destroy workflows are not implemented or tested yet.
+The [more expensive private architecture draft](https://github.com/alef-us/devops-platform/pull/27)
+is a separate, unapproved alternative, not a prerequisite to run this lab.
+
 ## License
 
 [MIT](LICENSE)
