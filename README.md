@@ -106,6 +106,8 @@ Terraform for the temporary Azure environment lives in [infra](infra/).
 Pull requests run formatting, offline-backend initialization, validation,
 TFLint and Checkov without Azure credentials. The state backend is separate
 from the disposable resource group. Static checks do not provision resources.
+The AKS cluster is private, and the Premium ACR uses dedicated data endpoints
+and zone redundancy for the lab registry.
 
 ## License
 
