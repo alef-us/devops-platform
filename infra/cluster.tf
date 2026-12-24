@@ -1,14 +1,5 @@
 data "azurerm_client_config" "current" {}
 
-variable "api_client_ipv4" {
-  description = "Trusted operator IPv4 address (without /32) for the public AKS API."
-  type        = string
-  validation {
-    condition     = can(cidrnetmask("${var.api_client_ipv4}/32")) && var.api_client_ipv4 != "0.0.0.0"
-    error_message = "Supply a single trusted IPv4 address, not a network or wildcard."
-  }
-}
-
 variable "node_vm_size" {
   description = "System pool VM size approved for the subscription, region and budget."
   type        = string
